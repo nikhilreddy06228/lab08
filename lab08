@@ -1,0 +1,155 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.neural_network import MLPClassifier
+
+# ---------------- A1: Basic Units ----------------
+def summation_unit(inputs, weights):
+    return np.dot(inputs, weights)
+
+# Activation functions
+def step_activation(x, threshold=0):
+    return 1 if x >= threshold else 0
+
+def bipolar_step(x, threshold=0):
+    return 1 if x >= threshold else -1
+
+def sigmoid(x):
+    return 1 / (1 + np.exp(-x))
+
+def tanh_act(x):
+    return np.tanh(x)
+
+def relu(x):
+    return max(0, x)
+
+def leaky_relu(x, alpha=0.01):
+    return x if x > 0 else alpha * x
+
+def sum_squared_error(targets, outputs):
+    return np.sum((np.array(targets) - np.array(outputs)) ** 2)
+
+# ---------------- A2: Perceptron Training ----------------
+def train_perceptron(X, y, weights, lr=0.05, max_epochs=1000, error_tol=0.002, activation='step'):
+    epoch_errors = []
+    w = weights.copy()
+    for epoch in range(max_epochs):
+        outputs = []
+        for xi, target in zip(X, y):
+            net_input = summation_unit(xi, w)
+            if activation == 'step':
+                output = step_activation(net_input)
+            elif activation == 'bipolar':
+                output = bipolar_step(net_input)
+            elif activation == 'sigmoid':
+                output = 1 if sigmoid(net_input) >= 0.5 else 0
+            elif activation == 'relu':
+                output = 1 if relu(net_input) >= 0.5 else 0
+            else:
+                output = step_activation(net_input)
+            outputs.append(output)
+            error = target - output
+            w += lr * error * xi
+        err = sum_squared_error(y, outputs)
+        epoch_errors.append(err)
+        if err <= error_tol:
+            break
+    return w, epoch_errors
+
+# AND gate data
+X_and = np.array([
+    [1, 0, 0],
+    [1, 0, 1],
+    [1, 1, 0],
+    [1, 1, 1]
+])
+y_and = np.array([0, 0, 0, 1])
+weights_init = np.array([10, 0.2, -0.75])
+
+# A2: Train with step activation
+w_and, err_and = train_perceptron(X_and, y_and, weights_init, lr=0.05, activation='step')
+
+# ---------------- A3: Other Activations ----------------
+activations = ['bipolar', 'sigmoid', 'relu']
+results_a3 = {}
+for act in activations:
+    w_a3, err_a3 = train_perceptron(X_and, y_and, weights_init, lr=0.05, activation=act)
+    results_a3[act] = (len(err_a3), w_a3)
+
+# ---------------- A4: Vary Learning Rate ----------------
+learning_rates = [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1.0]
+iterations_a4 = []
+for lr in learning_rates:
+    w_lr, err_lr = train_perceptron(X_and, y_and, weights_init, lr=lr, activation='step')
+    iterations_a4.append(len(err_lr))
+
+# ---------------- A5: XOR Gate ----------------
+X_xor = np.array([
+    [1, 0, 0],
+    [1, 0, 1],
+    [1, 1, 0],
+    [1, 1, 1]
+])
+y_xor = np.array([0, 1, 1, 0])
+w_xor, err_xor = train_perceptron(X_xor, y_xor, weights_init, lr=0.05, activation='step')
+
+# ---------------- A6: Customer Classification ----------------
+X_cust = np.array([
+    [1,20,6,2,386],
+    [1,16,3,6,289],
+    [1,27,6,2,393],
+    [1,19,1,2,110],
+    [1,24,4,2,280],
+    [1,22,1,5,167],
+    [1,15,4,2,271],
+    [1,18,4,2,274],
+    [1,21,1,4,148],
+    [1,16,2,4,198]
+])
+y_cust = np.array([1,1,1,0,1,0,1,1,0,0])
+
+w_cust, err_cust = train_perceptron(X_cust, y_cust, np.zeros(X_cust.shape[1]), lr=0.1, activation='sigmoid')
+
+# ---------------- A7: Matrix Pseudo-Inverse ----------------
+W_pinv = np.linalg.pinv(X_cust).dot(y_cust)
+
+# ---------------- A8/A9: Simple Backprop using MLPClassifier ----------------
+mlp_and = MLPClassifier(hidden_layer_sizes=(2,), activation='logistic', max_iter=1000, learning_rate_init=0.05)
+mlp_and.fit(X_and[:,1:], y_and)  # skip bias for sklearn
+y_pred_and = mlp_and.predict(X_and[:,1:])
+
+# ---------------- A11: Using MLPClassifier on AND and XOR ----------------
+mlp_and2 = MLPClassifier(hidden_layer_sizes=(2,), activation='logistic', max_iter=1000, learning_rate_init=0.05)
+mlp_and2.fit(X_and[:,1:], y_and)
+mlp_xor = MLPClassifier(hidden_layer_sizes=(2,), activation='logistic', max_iter=1000, learning_rate_init=0.05)
+mlp_xor.fit(X_xor[:,1:], y_xor)
+
+# ---------------- A12: Apply MLPClassifier to customer data ----------------
+mlp_cust = MLPClassifier(hidden_layer_sizes=(3,), activation='logistic', max_iter=1000, learning_rate_init=0.1)
+mlp_cust.fit(X_cust[:,1:], y_cust)
+y_pred_cust = mlp_cust.predict(X_cust[:,1:])
+
+# Plot some results
+plt.figure()
+plt.plot(err_and)
+plt.title("A2 AND Gate Error Curve")
+plt.xlabel("Epochs")
+plt.ylabel("Sum-Squared Error")
+
+plt.figure()
+plt.plot(learning_rates, iterations_a4, marker='o')
+plt.title("A4 Learning Rate vs Epochs to Converge")
+plt.xlabel("Learning Rate")
+plt.ylabel("Epochs")
+
+plt.show()
+
+print("A2 Final Weights:", w_and)
+print("A2 Epochs:", len(err_and))
+print("A3 Results:", results_a3)
+print("A4 Iterations (lr, epochs):", list(zip(learning_rates,iterations_a4)))
+print("A5 XOR Epochs:", len(err_xor))
+print("A6 Final Weights:", w_cust)
+print("A7 PseudoInverse Weights:", W_pinv)
+print("A11 AND Accuracy:", mlp_and2.score(X_and[:,1:], y_and))
+print("A11 XOR Accuracy:", mlp_xor.score(X_xor[:,1:], y_xor))
+print("A12 Customer Predictions:", y_pred_cust)
